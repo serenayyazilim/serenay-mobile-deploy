@@ -31,8 +31,11 @@ impl WorkspaceAdapter for SermobilebossAdapter {
 
         let bundle_id_prefix = read_sermobileboss_config(workspace).map(|c| c.bundle_id_prefix);
 
+        // A project whose folder was deleted (but is still listed in the JSON) can't be run or
+        // deployed, so it's left out.
         let mut projects: Vec<WorkspaceProject> = projects_data
             .into_iter()
+            .filter(|(key, _)| Path::new(&self.get_project_dir(workspace, key)).is_dir())
             .map(|(key, app_name)| {
                 let bundle_id = if key.contains('.') {
                     key.clone()
@@ -99,5 +102,19 @@ impl WorkspaceAdapter for SermobilebossAdapter {
 
     fn supports_tenant_config(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leaves_out_projects_without_a_folder() {
+        let dir = std::env::temp_dir().join(format!("sba-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(dir.join("lib/conf/sermobplus-projects/kept")).unwrap();
+        std::fs::write(dir.join("sermobileboss_projects.json"), r#"{"kept":"Kept","gone":"Gone"}"#).unwrap();
+        let ids: Vec<String> = SermobilebossAdapter.list_projects(dir.to_str().unwrap()).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, ["kept"]);
     }
 }

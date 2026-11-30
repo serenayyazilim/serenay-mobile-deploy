@@ -64,6 +64,17 @@
     return () => unlisten.then((fn) => fn());
   });
 
+  // And when the window comes back to the front: the branch may have been switched in a terminal.
+  $effect(() => {
+    const onFocus = async () => {
+      const before = git?.branch;
+      await loadGit();
+      if (before && git && git.branch !== before && workspaceState.path) projectsState.load(workspaceState.path);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
+
   async function switchBranch(event: Event & { currentTarget: HTMLSelectElement }) {
     const select = event.currentTarget;
     const branch = select.value;

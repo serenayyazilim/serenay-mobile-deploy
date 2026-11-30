@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.36] - 2026-11-30
+
+- The project list leaves out projects whose folder under `lib/conf/sermobplus-projects` was deleted but which are still listed in `sermobileboss_projects.json` (they could not be run or deployed).
+- The sidebar's git branch is read again when the window comes back to the front, so a branch switched in a terminal shows up (and the project list is reloaded when it changed).
+
 ## [0.3.35] - 2026-11-30
 
 - A deploy first syncs that one app's store versions (Google Play and App Store Connect, the same sync as the Sync button, 5 minutes at most; a failed sync only warns), then bumps the version from them, so it no longer ends below the store: the version continues from the highest of `version.json` and the store versions the last sync wrote there (`android`, `ios`), and when the build number made from the version (19.0.1 → 190001000) is not above the store's (for example a 10-digit 1900000000), it becomes the store's + 1. Both cases are logged with ⚠️.
