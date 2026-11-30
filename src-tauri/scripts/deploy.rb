@@ -214,6 +214,35 @@ class Deployer
     end
   end
 
+  # The store versions (`android`, `ios`) the store sync last wrote to the project's version.json.
+  def self.get_store_versions(project)
+    data = JSON.parse(File.read(File.join(flutter_root, PROJECTS_PATH, project, 'version.json'))) rescue {}
+    data.is_a?(Hash) ? data.values_at('android', 'ios').compact : []
+  end
+
+  # Fetches this one project's store versions into its version.json (sync_versions.rb, the same
+  # sync as the Sync button) so the bump below starts from what the stores have now. A failed or
+  # slow sync only warns: the deploy goes on with the versions the last sync saved.
+  def self.sync_store_versions(project)
+    log("🔄", "Syncing the store versions of #{project}")
+    script = File.join(__dir__, 'sync_versions.rb')
+    pid = Process.spawn({ 'SYNC_PROJECT' => project }, 'ruby', script, flutter_root, project, pgroup: true)
+    deadline = Time.now + (ENV['SYNC_WAIT_MINUTES'] || 5).to_f * 60
+    status = nil
+    sleep 1 until (status = Process.wait2(pid, Process::WNOHANG)&.last) || Time.now > deadline
+    unless status
+      Process.kill('TERM', -pid) rescue nil
+      Process.wait(pid) rescue nil
+    end
+    return if status&.success?
+    log("⚠️", "Store version sync #{status ? 'failed' : 'timed out'}; using the versions saved by the last sync")
+  end
+
+  # The highest of `x.y.z+build` versions by x.y.z, and the highest build among them.
+  def self.highest_version(versions)
+    [versions.max_by { |v| v.split('+')[0].split('.').map(&:to_i) }, versions.map { |v| v.split('+')[1].to_i }.max]
+  end
+
   def self.save_project_version(project, version)
     version_file = File.join(flutter_root, PROJECTS_PATH, project, 'version.json')
     FileUtils.mkdir_p(File.dirname(version_file))
@@ -387,9 +416,14 @@ class Deployer
     current_project = get_current_project
 
     if current_project
+      sync_store_versions(current_project)
       # Read the version from the project's own version.json, falling back to
       # pubspec.yaml, then to a hardcoded default if neither exists yet.
-      current = at_least_min_version(get_project_version(current_project) || get_current_version || DEFAULT_VERSION)
+      own = at_least_min_version(get_project_version(current_project) || get_current_version || DEFAULT_VERSION)
+      # The store may be ahead of version.json (a deploy from elsewhere, a 10-digit build like
+      # 1900000000): continue from the highest so the stores never get a lower version or build.
+      current, highest_build = highest_version([own, *get_store_versions(current_project)])
+      log("⚠️", "The store is ahead of the project version (#{own}), continuing from #{current}") if current != own
       log("📌", "Project version: #{current}")
     else
       # Generic (single-project) workspace: the source of truth is always pubspec.yaml.
@@ -427,6 +461,10 @@ class Deployer
     # serMobilePro apps derive the build number from the version (19.0.1 -> 190001000),
     # everything else takes the previous one + 1 (stores only take a higher one)
     new_build = current_project ? major * 10000000 + minor * 100000 + patch * 1000 : parts[1].to_i + 1
+    if current_project && new_build <= highest_build
+      log("⚠️", "Build #{new_build} is not above the store's #{highest_build}, using #{highest_build + 1}")
+      new_build = highest_build + 1
+    end
     new_version ="#{new_version_part}+#{new_build}"
 
     log("🔼", "Auto-incrementing version: #{current} → #{new_version}")

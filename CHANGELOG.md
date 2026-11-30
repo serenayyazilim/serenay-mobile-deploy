@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.35] - 2026-11-30
+
+- A deploy first syncs that one app's store versions (Google Play and App Store Connect, the same sync as the Sync button, 5 minutes at most; a failed sync only warns), then bumps the version from them, so it no longer ends below the store: the version continues from the highest of `version.json` and the store versions the last sync wrote there (`android`, `ios`), and when the build number made from the version (19.0.1 → 190001000) is not above the store's (for example a 10-digit 1900000000), it becomes the store's + 1. Both cases are logged with ⚠️.
+
 ## [0.3.34] - 2026-11-24
 
 - The browser token manager page is redesigned in the Apple style (grouped cards, iOS switch, permission chips, light and dark mode, Turkish or English by the browser language) and has the on/off switch of the MCP server. Switching MCP off there closes the page too; it is switched back on in the app, Settings, MCP. The page now lives in its own file, `token_page.html`.
