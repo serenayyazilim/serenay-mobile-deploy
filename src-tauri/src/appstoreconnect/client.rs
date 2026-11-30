@@ -177,7 +177,9 @@ pub async fn deploy_blockers(config: &AscConfig, bundle_id: &str, submission: bo
 
 /// Things worth knowing that don't stop a deploy. Unanswered Age Rating questions only fail
 /// the submission: the uploaded build stays and can be submitted from App Store Connect.
-pub async fn deploy_warnings(config: &AscConfig, bundle_id: &str) -> Vec<String> {
+/// `answered` holds the questions the workspace's age_rating.json answers: deliver sends them
+/// before submitting, so they don't count as missing.
+pub async fn deploy_warnings(config: &AscConfig, bundle_id: &str, answered: &[String]) -> Vec<String> {
     let Ok(Some(app)) = find_app_by_bundle_id(config, bundle_id).await else { return vec![] };
     let app_id = app.get("id").and_then(|v| v.as_str()).unwrap_or("");
 
@@ -195,7 +197,7 @@ pub async fn deploy_warnings(config: &AscConfig, bundle_id: &str) -> Vec<String>
 
     let path = format!("/v1/appInfos/{info_id}/ageRatingDeclaration");
     let Ok(Some(rating)) = asc_fetch(config, Method::GET, &path, None).await else { return vec![] };
-    let missing = missing_age_rating_answers(&data_field(Some(rating)));
+    let missing = missing_age_rating_answers(&data_field(Some(rating)), answered);
     if missing.is_empty() {
         return vec![];
     }
@@ -205,14 +207,16 @@ pub async fn deploy_warnings(config: &AscConfig, bundle_id: &str) -> Vec<String>
     )]
 }
 
-fn missing_age_rating_answers(declaration: &Value) -> Vec<String> {
+fn missing_age_rating_answers(declaration: &Value, answered: &[String]) -> Vec<String> {
     declaration
         .get("attributes")
         .and_then(|a| a.as_object())
         .map(|attrs| {
             attrs
                 .iter()
-                .filter(|(key, value)| value.is_null() && REQUIRED_AGE_RATING_FIELDS.contains(&key.as_str()))
+                .filter(|(key, value)| {
+                    value.is_null() && REQUIRED_AGE_RATING_FIELDS.contains(&key.as_str()) && !answered.contains(key)
+                })
                 .map(|(key, _)| key.clone())
                 .collect()
         })
@@ -472,7 +476,8 @@ mod tests {
             "someFutureOptionalField": null,
             "socialMedia": null,
         }});
-        assert_eq!(missing_age_rating_answers(&declaration), vec!["gunsOrOtherWeapons", "socialMedia"]);
+        assert_eq!(missing_age_rating_answers(&declaration, &[]), vec!["gunsOrOtherWeapons", "socialMedia"]);
+        assert_eq!(missing_age_rating_answers(&declaration, &["socialMedia".to_string()]), vec!["gunsOrOtherWeapons"]);
     }
 }
 

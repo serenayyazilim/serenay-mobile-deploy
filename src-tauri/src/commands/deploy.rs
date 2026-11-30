@@ -129,7 +129,14 @@ pub async fn deploy_start(
                 return Err(format!("Deploy stopped before the build:\n• {}", blockers.join("\n• ")));
             }
             if track == "production" {
-                warnings = client::deploy_warnings(&config, &bundle_id).await;
+                // Questions the Fastfile's deliver answers from age_rating.json aren't missing.
+                let answered: Vec<String> = ios_dir
+                    .as_deref()
+                    .and_then(|d| std::fs::read_to_string(d.join("fastlane/age_rating.json")).ok())
+                    .and_then(|s| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&s).ok())
+                    .map(|m| m.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, _)| k).collect())
+                    .unwrap_or_default();
+                warnings = client::deploy_warnings(&config, &bundle_id, &answered).await;
             }
         }
     }

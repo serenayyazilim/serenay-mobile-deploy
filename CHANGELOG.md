@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.37] - 2026-11-30
+
+- The "Age Rating questions are unanswered" warning before an iOS production deploy leaves out the questions answered in the workspace's `ios/fastlane/age_rating.json`, which the Fastfile's `deliver` sends before submitting, so it no longer warns about questions the deploy answers itself.
+
 ## [0.3.36] - 2026-11-30
 
 - The project list leaves out projects whose folder under `lib/conf/sermobplus-projects` was deleted but which are still listed in `sermobileboss_projects.json` (they could not be run or deployed).
