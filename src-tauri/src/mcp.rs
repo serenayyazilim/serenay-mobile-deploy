@@ -527,6 +527,21 @@ fn running(status: &Value, job: &str) -> bool {
     matches!(status.pointer(&format!("/{job}/status")).and_then(Value::as_str), Some("activating" | "deploying" | "running"))
 }
 
+fn field_of(status: &Value, job: &str, name: &str) -> String {
+    status.pointer(&format!("/{job}/{name}")).and_then(Value::as_str).unwrap_or("?").to_string()
+}
+
+/// Says which app a running job is for and since when, so whoever hits "already running" (maybe
+/// from another computer) knows whose work it is before stopping it.
+fn busy(status: &Value, job: &str, what: &str) -> String {
+    let field = |name: &str| status.pointer(&format!("/{job}/{name}")).and_then(Value::as_str).unwrap_or("?").to_string();
+    format!(
+        "{what} of {} is already running (started {}). It may be someone else's work, possibly from another computer; stop it only after checking with them.",
+        field("project"),
+        field("startedAt"),
+    )
+}
+
 /// Hands a job to the frontend, which runs it like its button was pressed.
 fn ui(app: &AppHandle, action: Value, started: String) -> Result<Value, String> {
     app.emit("mcp-action", action).map_err(|e| e.to_string())?;
@@ -651,7 +666,7 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
 
         "deploy" => {
             if running(&status, "deploy") {
-                return Err("A deploy is already running. Check it with status.".to_string());
+                return Err(busy(&status, "deploy", "A deploy"));
             }
             let p = project()?;
             let (platform, track) = (text(args, "platform").unwrap_or("all".into()), text(args, "track").unwrap_or("production".into()));
@@ -674,11 +689,11 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
             if !running(&status, "deploy") {
                 return Err("No deploy is running.".to_string());
             }
-            ui(app, json!({ "action": "stopDeploy" }), "Stopping the deploy. Check it with status.".to_string())
+            ui(app, json!({ "action": "stopDeploy" }), format!("Stopping the deploy of {} (started {}). Check it with status.", field_of(&status, "deploy", "project"), field_of(&status, "deploy", "startedAt")))
         }
         "run_app" => {
             if running(&status, "run") {
-                return Err("An app is already running; stop it with stop_app first.".to_string());
+                return Err(busy(&status, "run", "A run") + " Stop it with stop_app if it is free to stop.");
             }
             let p = project()?;
             let device = match text(args, "device") {
@@ -708,7 +723,7 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
         }
         "run_tests" => {
             if running(&status, "tests") {
-                return Err("Tests are already running. Check them with status.".to_string());
+                return Err(busy(&status, "tests", "A test run"));
             }
             let p = project()?;
             ui(app, json!({ "action": "tests", "projectId": p.id }), format!("Running the tests of {}. Follow them with status.", p.app_name))

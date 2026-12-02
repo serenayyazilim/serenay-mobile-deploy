@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.38] - 2026-12-02
+
+- A deploy no longer hangs on "Starting deploy..." when App Store Connect doesn't answer: its requests time out after 30 seconds. A second stop on a deploy whose process never started clears it instead of waiting.
+- A job started from MCP closes the dialogs the previous job left open (logs, errors, release notes, setup, questions). A question a running deploy is waiting on is left alone.
+- The MCP status shows when the deploy, run and tests started (`startedAt`, and `lastActivityAt` for the run). "Already running" errors say which app and since when, and warn that it may be someone else's work from another computer. `stop_deploy` names the app it stops.
+- Starting a run or deploy from a button while another one is running asks first (which app, since when) and only then stops it; leftovers of finished jobs are cleared. The buttons of other apps are no longer hidden while a job runs.
+- A run nobody used (start, hot reload, hot restart) for 6 hours is stopped.
+
 ## [0.3.37] - 2026-11-30
 
 - The "Age Rating questions are unanswered" warning before an iOS production deploy leaves out the questions answered in the workspace's `ios/fastlane/age_rating.json`, which the Fastfile's `deliver` sends before submitting, so it no longer warns about questions the deploy answers itself.

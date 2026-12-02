@@ -35,6 +35,8 @@ class DeployState {
   deployMessage = $state("");
   deployProgress = $state(0);
   deployElapsed = $state(0);
+  /** ISO time the running deploy started; shown in the MCP status so others see who is busy. */
+  startedAt = $state<string | null>(null);
   deployLogs = $state<string[]>([]);
   deployWarnings = $state<string[]>([]);
   isStopping = $state(false);
@@ -59,6 +61,7 @@ class DeployState {
 
   private startElapsedTimer() {
     this.startTime = Date.now();
+    this.startedAt = new Date().toISOString();
     this.deployElapsed = 0;
     this.elapsedInterval = setInterval(() => {
       this.deployElapsed = Math.round((Date.now() - this.startTime) / 1000);
@@ -98,7 +101,10 @@ class DeployState {
 
   /** Stops the running deploy, whichever step it is in. */
   async stopDeploy() {
-    if (this.isStopping || (this.deployStatus !== "activating" && this.deployStatus !== "deploying")) return;
+    if (this.deployStatus !== "activating" && this.deployStatus !== "deploying") return;
+    // A second stop while no process ever started (a pre-check hung): clear the state instead of waiting.
+    if (this.isStopping && !this.processId) return this.resetDeploy();
+    if (this.isStopping) return;
     this.isStopping = true;
     this.stopRequested = true;
     this.deployLogs = [...this.deployLogs, `⏹️ ${t("deploy.stopTriggered")}`];
@@ -270,7 +276,18 @@ class DeployState {
     this.deployWarnings = [];
     this.logsDialogOpen = false;
     this.activeProject = null;
+    this.startedAt = null;
     this.stopElapsedTimer();
+  }
+
+  /** Closes every deploy dialog, so a stale one can't sit in front of the next job. */
+  closeDialogs() {
+    this.logsDialogOpen = false;
+    this.errorDialogOpen = false;
+    this.firstReleaseOpen = false;
+    this.whatsNewDialogOpen = false;
+    this.setupKind = null;
+    this.pendingProject = null;
   }
 
   closeErrorDialog() {

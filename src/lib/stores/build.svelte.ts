@@ -36,6 +36,12 @@ class BuildState {
   isReloading = $state(false);
   isRestarting = $state(false);
   isStopping = $state(false);
+  /** ISO times the run started and was last used (start, hot reload, hot restart); shown in the MCP status. */
+  startedAt = $state<string | null>(null);
+  lastActivityAt = $state<string | null>(null);
+  private idleTimer: ReturnType<typeof setInterval> | null = null;
+  /** A run nobody touched for this long is stopped, so a forgotten one doesn't stay open for days. */
+  private readonly idleLimitMs = 6 * 60 * 60 * 1000;
   // Set by a stop pressed before `flutter_build_start` hands back a job ID (project still activating).
   private stopRequested = false;
 
@@ -45,6 +51,27 @@ class BuildState {
   private scheduleAutoClose() {
     if (this.autoCloseTimer) clearTimeout(this.autoCloseTimer);
     this.autoCloseTimer = setTimeout(() => this.resetBuild(), this.autoCloseDelayMs);
+  }
+
+  private touch() {
+    this.lastActivityAt = new Date().toISOString();
+    if (this.idleTimer) return;
+    this.idleTimer = setInterval(() => {
+      if (this.buildStatus !== "running") {
+        clearInterval(this.idleTimer!);
+        this.idleTimer = null;
+      } else if (Date.now() - Date.parse(this.lastActivityAt ?? "") > this.idleLimitMs) {
+        this.buildLogs = [...this.buildLogs, `💤 ${t("build.idleStopped", { hours: this.idleLimitMs / 3600000 })}`];
+        this.stopBuild();
+      }
+    }, 60_000);
+  }
+
+  /** Closes the run's dialogs, so a stale one can't sit in front of the next job. */
+  closeDialogs() {
+    this.deviceDialogOpen = false;
+    this.errorDialogOpen = false;
+    this.logsDialogOpen = false;
   }
 
   handleBuildClick(project: WorkspaceProject) {
@@ -70,6 +97,8 @@ class BuildState {
     }
     this.buildingProjectId = project.id;
     this.buildStatus = "running";
+    this.startedAt = new Date().toISOString();
+    this.touch();
     this.buildLogs = [];
     this.jobId = null;
     this.stopRequested = false;
@@ -141,6 +170,7 @@ class BuildState {
     }
     this.buildingProjectId = null;
     this.buildStatus = "idle";
+    this.startedAt = null;
     this.buildLogs = [];
     this.selectedProject = null;
     this.logsDialogOpen = false;
@@ -154,6 +184,7 @@ class BuildState {
   async hotReload() {
     if (!this.jobId || this.buildStatus !== "running" || this.isReloading) return;
     this.isReloading = true;
+    this.touch();
     this.buildLogs = [...this.buildLogs, `🔄 ${t("build.hotReloadTriggered")}`];
     try {
       await invoke("flutter_run_hot_reload", { jobId: this.jobId, restart: false });
@@ -168,6 +199,7 @@ class BuildState {
   async hotRestart() {
     if (!this.jobId || this.buildStatus !== "running" || this.isRestarting) return;
     this.isRestarting = true;
+    this.touch();
     this.buildLogs = [...this.buildLogs, `🔁 ${t("build.hotRestartTriggered")}`];
     try {
       await invoke("flutter_run_hot_reload", { jobId: this.jobId, restart: true });

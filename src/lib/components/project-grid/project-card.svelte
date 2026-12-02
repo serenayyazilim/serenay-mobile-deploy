@@ -3,6 +3,7 @@
   import { Rocket, LoaderCircle, CircleCheck, CircleX, Play, Settings, Clock, ScrollText, FlaskConical } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { formatDuration } from "$lib/deploy-utils";
+  import { freeUp } from "$lib/free-up";
   import { deployState } from "$lib/stores/deploy.svelte";
   import { buildState } from "$lib/stores/build.svelte";
   import { testsState } from "$lib/stores/tests.svelte";
@@ -46,11 +47,11 @@
   }`}
 >
   <!-- Build & Run drives `flutter run` or React Native's run-ios/run-android; native projects run from Xcode / Android Studio. -->
-  {#if project.kind !== "nativeIos" && project.kind !== "nativeAndroid" && (buildState.buildingProjectId === null || isBuilding) && !isDeploying}
+  {#if project.kind !== "nativeIos" && project.kind !== "nativeAndroid" && !isDeploying}
     <button
       data-tour={tourTarget ? "tour-project-build" : undefined}
-      onclick={() => buildState.handleBuildClick(project)}
-      disabled={buildState.buildingProjectId !== null || deployState.deployingProjectId !== null}
+      onclick={async () => { if (await freeUp()) buildState.handleBuildClick(project); }}
+      disabled={isBuilding}
       title={t("projectCard.buildAndRun")}
       class={`pressable absolute top-3 left-3 p-2 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] disabled:opacity-50 ${
         isBuildRunning || isBuildSuccess ? "bg-green-500 text-white" : isBuildError ? "bg-red-500 text-white" : `bg-green-500 text-white ${tourTarget ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`
@@ -63,11 +64,11 @@
     </button>
   {/if}
 
-  {#if (deployState.deployingProjectId === null || isDeploying) && !isBuilding}
+  {#if !isBuilding}
     <button
       data-tour={tourTarget ? "tour-project-deploy" : undefined}
-      onclick={() => deployState.handleDeploy(project, workspacePath)}
-      disabled={deployState.deployingProjectId !== null || buildState.buildingProjectId !== null}
+      onclick={async () => { if (await freeUp()) deployState.handleDeploy(project, workspacePath); }}
+      disabled={isDeploying}
       title={t("projectCard.deploy")}
       class={`pressable absolute top-3 right-3 p-2 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] disabled:opacity-50 ${
         isDeployProcessing ? "bg-primary text-primary-foreground" : isDeploySuccess ? "bg-green-500 text-white" : isDeployError ? "bg-red-500 text-white" : `bg-primary text-primary-foreground ${tourTarget ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`

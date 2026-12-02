@@ -27,7 +27,11 @@ pub async fn asc_fetch(
     let token = generate_asc_token(config).map_err(|e| AscApiError::new(e, 500))?;
     let url = if path.starts_with("http") { path.to_string() } else { format!("{BASE_URL}{path}") };
 
-    let client = reqwest::Client::new();
+    // A hung App Store Connect request otherwise leaves a deploy stuck on "Starting deploy...".
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| AscApiError::new(e.to_string(), 500))?;
     let mut req = client.request(method, &url).bearer_auth(token);
     if let Some(b) = &body {
         req = req.json(b);

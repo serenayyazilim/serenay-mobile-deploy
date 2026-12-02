@@ -8,6 +8,7 @@ import { deployState } from "$lib/stores/deploy.svelte";
 import { buildState, type FlutterDevice } from "$lib/stores/build.svelte";
 import { testsState } from "$lib/stores/tests.svelte";
 import { appUpdateState } from "$lib/stores/app-update.svelte";
+import { confirmState } from "$lib/stores/confirm.svelte";
 import { t } from "$lib/i18n/index.svelte";
 
 type McpAction =
@@ -35,6 +36,14 @@ async function runAction(a: McpAction) {
   if (a.action === "stopDeploy") return deployState.stopDeploy();
   if (a.action === "appCheckUpdate") return appUpdateState.checkNow();
   if (a.action === "appInstallUpdate") return appUpdateState.install();
+
+  // A dialog left open by the last job would block the next one; close them before starting.
+  deployState.closeDialogs();
+  buildState.closeDialogs();
+  testsState.dialogOpen = false;
+  // A question a running deploy waits on is left alone: answering it would stop that deploy.
+  const deployBusy = deployState.deployStatus === "activating" || deployState.deployStatus === "deploying";
+  if (confirmState.open && !deployBusy) confirmState.cancel();
 
   const workspace = workspaceState.path;
   const project = projectsState.projects.find((p) => p.id === a.projectId);
@@ -82,17 +91,21 @@ export function connectMcp() {
           message: deployState.deployMessage,
           warnings: deployState.deployWarnings,
           progress: deployState.deployProgress,
+          startedAt: deployState.startedAt,
           elapsedSeconds: deployState.deployElapsed,
           lastLogs: deployState.deployLogs.slice(-30),
         },
         run: {
           project: buildState.selectedProject?.appName ?? null,
           status: buildState.buildStatus,
+          startedAt: buildState.startedAt,
+          lastActivityAt: buildState.lastActivityAt,
           lastLogs: buildState.buildLogs.slice(-30),
         },
         tests: {
           project: testsState.project?.appName ?? null,
           status: testsState.status,
+          startedAt: testsState.startedAt,
           results: testsState.results,
           lastLogs: testsState.logs.slice(-30),
         },

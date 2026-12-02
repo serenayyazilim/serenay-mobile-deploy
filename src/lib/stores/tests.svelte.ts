@@ -24,11 +24,14 @@ class TestsState {
   logs = $state<string[]>([]);
   results = $state<TestCase[]>([]);
   dialogOpen = $state(false);
+  /** ISO time the running tests started; shown in the MCP status. */
+  startedAt = $state<string | null>(null);
 
   async run(project: WorkspaceProject, workspacePath: string) {
     if (this.status === "running") return;
     this.project = project;
     this.status = "running";
+    this.startedAt = new Date().toISOString();
     this.logs = [];
     this.results = [];
     this.dialogOpen = true;
