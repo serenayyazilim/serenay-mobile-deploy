@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.40] - 2026-12-08
+
+- A deploy can take new store screenshots and upload them in place of the store's (`screenshots` in MCP `deploy`, production only). After the build it runs the project's `smoke/screenshots.sh`, which captures `.maestro/screenshots.yaml`'s screens on an iPhone 6.9" and iPad 13" simulator and an Android emulator and puts them, for every store language, where the Fastfile's release lane uploads them from when `STORE_SCREENSHOTS` is true. Claude asks which screens to capture and writes the flow, or uses the project's own when left to it.
+
 ## [0.3.39] - 2026-12-08
 
 - `create_project` in MCP also creates the app's Sentry project (its DSN goes into serconf) and its Firebase project (Android and iOS apps, `google-services.json` and `GoogleService-Info.plist` saved into the app) when no DSN or Firebase files are given. Its description says how to make the logo, icons and splash from the customer's website.

@@ -127,7 +127,8 @@ class DeployState {
     bumpVersion: boolean = true,
     track: ReleaseTrack = "production",
     smokeTest: boolean = false,
-    allowUntranslatedAuto: boolean = false
+    allowUntranslatedAuto: boolean = false,
+    screenshots: boolean = false
   ) {
     const project = this.pendingProject;
     if (!project || !workspacePath) return;
@@ -167,7 +168,7 @@ class DeployState {
       this.deployMessage = t("deploy.starting");
       this.deployProgress = 30;
 
-      const start = (allowUntranslated: boolean) => invoke<{ processId: string; warnings: string[] }>("deploy_start", { platform, workspacePath, whatsNew, bumpVersion, track, smokeTest, allowUntranslated });
+      const start = (allowUntranslated: boolean) => invoke<{ processId: string; warnings: string[] }>("deploy_start", { platform, workspacePath, whatsNew, bumpVersion, track, smokeTest, allowUntranslated, screenshots });
       let started: { processId: string; warnings: string[] };
       try {
         started = await start(false);

@@ -504,6 +504,23 @@ class Deployer
     run_command("bash #{script.shellescape}", "#{platform == :ios ? 'iOS' : 'Android'} smoke test")
   end
 
+  # When the deploy asks for store screenshots, runs the project's smoke/screenshots.sh, which captures
+  # .maestro/screenshots.yaml's screens and puts them where the Fastfile's release lane uploads them from
+  # (the lane uploads them when STORE_SCREENSHOTS is true). TestFlight / Internal Testing show none.
+  def self.store_screenshots(platform)
+    return true unless ENV['STORE_SCREENSHOTS'] == 'true'
+    if test_track?
+      log("⏭️", "Store screenshots are only uploaded to production, skipping them")
+      return true
+    end
+    script = File.join(flutter_root, 'smoke', 'screenshots.sh')
+    unless File.exist?(script)
+      log_error("No smoke/screenshots.sh in this project, can't take store screenshots")
+      return false
+    end
+    run_command("bash #{script.shellescape} #{platform}", "#{platform == :ios ? 'iOS' : 'Android'} store screenshots")
+  end
+
   def self.deploy_ios
     log("🍎", "Starting iOS Deploy...")
     log("📍", "Project: #{flutter_root}")
@@ -522,7 +539,7 @@ class Deployer
       create_native_splash
 
       return false unless run_command("cd #{ios_path} && pod install", "CocoaPods")
-      return false unless smoke_test(:ios)
+      return false unless smoke_test(:ios) && store_screenshots(:ios)
       return false unless upload(:ios, ios_path, test_track? ? "TestFlight deploy" : "App Store deploy")
     end
 
@@ -548,7 +565,7 @@ class Deployer
       create_native_splash
 
       return false unless run_command("flutter build appbundle", "Build App Bundle")
-      return false unless smoke_test(:android)
+      return false unless smoke_test(:android) && store_screenshots(:android)
       return false unless upload(:android, android_path, test_track? ? "Internal Testing deploy" : "Google Play deploy")
     end
 
@@ -583,6 +600,7 @@ class Deployer
       return false unless run_command("cd #{ios_path} && pod install", "CocoaPods")
       return false unless run_command("flutter build appbundle", "Build App Bundle")
       return false unless smoke_test(:android) && smoke_test(:ios)
+      return false unless store_screenshots(:android) && store_screenshots(:ios)
 
       # Android deploy
       log("🤖", "Uploading to #{test_track? ? 'Internal Testing' : 'Google Play'}...")

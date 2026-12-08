@@ -12,7 +12,7 @@ import { confirmState } from "$lib/stores/confirm.svelte";
 import { t } from "$lib/i18n/index.svelte";
 
 type McpAction =
-  | { action: "deploy"; projectId: string; platform: "ios" | "android" | "all"; track: "production" | "test"; whatsNew: string; bumpVersion: boolean; smokeTest: boolean; allowUntranslated: boolean }
+  | { action: "deploy"; projectId: string; platform: "ios" | "android" | "all"; track: "production" | "test"; whatsNew: string; bumpVersion: boolean; smokeTest: boolean; allowUntranslated: boolean; screenshots: boolean }
   | { action: "run"; projectId: string; device: FlutterDevice | null }
   | { action: "hotReload" }
   | { action: "hotRestart" }
@@ -60,7 +60,8 @@ async function runAction(a: McpAction) {
       a.bumpVersion,
       a.track,
       a.smokeTest,
-      a.allowUntranslated
+      a.allowUntranslated,
+      a.screenshots
     );
   }
   if (a.action === "run") {

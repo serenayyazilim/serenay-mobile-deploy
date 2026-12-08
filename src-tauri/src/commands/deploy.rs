@@ -62,6 +62,7 @@ pub async fn deploy_start(
     track: Option<String>,
     smoke_test: Option<bool>,
     allow_untranslated: Option<bool>,
+    screenshots: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     if !["ios", "android", "huawei", "all"].contains(&platform.as_str()) {
         return Err("Invalid platform. Must be ios, android, huawei or all".to_string());
@@ -191,7 +192,8 @@ pub async fn deploy_start(
         .env("FASTLANE_ANDROID_DIR", android_dir.map(|d| d.to_string_lossy().to_string()).unwrap_or_default())
         .env("DEPLOY_VERSION", lanes_version.unwrap_or_default())
         .env("RELEASE_TRACK", &track)
-        .env("SMOKE_TEST", if smoke_test.unwrap_or(false) { "true" } else { "false" });
+        .env("SMOKE_TEST", if smoke_test.unwrap_or(false) { "true" } else { "false" })
+        .env("STORE_SCREENSHOTS", if screenshots.unwrap_or(false) { "true" } else { "false" });
 
     // fastlane signs in to App Store Connect with the API key only (never an Apple ID, so no
     // 2-step code is ever asked).
