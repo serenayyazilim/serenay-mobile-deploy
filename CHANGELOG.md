@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.39] - 2026-12-08
+
+- `create_project` in MCP also creates the app's Sentry project (its DSN goes into serconf) and its Firebase project (Android and iOS apps, `google-services.json` and `GoogleService-Info.plist` saved into the app) when no DSN or Firebase files are given. Its description says how to make the logo, icons and splash from the customer's website.
+- `sentry_create_project` in MCP writes the new DSN into the app's serconf; before, it only returned it.
+- A new app no longer keeps the Sentry DSN of the app its `serconf.dart` was copied from: without a DSN of its own it sends nothing to Sentry.
+
 ## [0.3.38] - 2026-12-02
 
 - A deploy no longer hangs on "Starting deploy..." when App Store Connect doesn't answer: its requests time out after 30 seconds. A second stop on a deploy whose process never started clears it instead of waiting.

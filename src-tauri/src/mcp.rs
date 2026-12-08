@@ -288,7 +288,7 @@ pub const TOOLS: &[(&str, &str, &[Param])] = &[
         ("file_path", "string", true, "Absolute path of the file to copy"),
     ]),
     ("check_splash_image", "Whether the app has a splash image (without one the deploy skips the splash screen).", &[PROJECT]),
-    ("create_project", "Creates a new app in a multi-app workspace.", &[
+    ("create_project", "Creates a new app in a multi-app workspace, with its Sentry project and its Firebase project (Android and iOS apps and their config files) unless their DSN or files are given. Given the customer's website, take the logo from it first and make the logo, 512 and 1024 icons (logo on white, no transparency) and splash (logo centered on the splash color) from it, and set API_URL, ILETISIM_URL, COMPANY_NAME and the site's languages in serconf.", &[
         ("projectId", "string", true, "New project id (the bundle id's last part)"),
         ("appName", "string", true, "App name"),
         ("bgColor", "string", false, "Splash background color"),
@@ -754,8 +754,39 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
         "check_splash_image" => out(project::project_check_splash_image(ws, project()?.id)),
         "create_project" => {
             let mut params = args.clone();
-            params["workspacePath"] = Value::String(ws);
-            out(project::project_create(serde_json::from_value(params).map_err(|e| e.to_string())?).await?)
+            params["workspacePath"] = Value::String(ws.clone());
+            let id = required(args, "projectId")?;
+            let app_name = required(args, "appName")?;
+
+            // Without a DSN of its own, create the app's Sentry project first, as the app's dialog does.
+            let sentry = if text(args, "sentryDsn").is_some_and(|d| !d.is_empty()) {
+                json!("given")
+            } else {
+                match sentry::sentry_check().await.org {
+                    Some(org) => match sentry::sentry_create_project(id.clone(), org).await {
+                        Ok(r) => {
+                            params["sentryDsn"] = Value::String(r.dsn.clone());
+                            json!(r)
+                        }
+                        Err(e) => json!({ "success": false, "message": e }),
+                    },
+                    None => json!({ "success": false, "message": "Sentry is not signed in" }),
+                }
+            };
+
+            let created = project::project_create(serde_json::from_value(params).map_err(|e| e.to_string())?).await?;
+
+            // Without Firebase files of its own, create the Firebase project, which saves them into the app.
+            let firebase = if text(args, "firebaseAndroidPath").is_some() || text(args, "firebaseIosPath").is_some() {
+                json!("given")
+            } else {
+                match firebase::firebase_create_project(id, app_name, None, ws).await {
+                    Ok(r) => json!(r),
+                    Err(e) => json!({ "success": false, "message": e }),
+                }
+            };
+
+            out(json!({ "project": created, "sentry": sentry, "firebase": firebase }))
         }
 
         "setup_readiness" => out(setup::setup_readiness(ws)?),
@@ -787,7 +818,17 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
             let p = project()?;
             out(firebase::firebase_create_project(p.id, p.app_name, Some(p.bundle_id), ws).await?)
         }
-        "sentry_create_project" => out(sentry::sentry_create_project(project()?.id, required(args, "org_slug")?).await?),
+        "sentry_create_project" => {
+            // The app's dialog passes the DSN on to project_create; here the project already exists, so write it ourselves.
+            let id = project()?.id;
+            let result = sentry::sentry_create_project(id.clone(), required(args, "org_slug")?).await?;
+            if !result.dsn.is_empty() {
+                let mut config = config::config_serconf_get(ws.clone(), id.clone())?;
+                config.insert("SENTRY_DSN".into(), Value::String(result.dsn.clone()));
+                config::config_serconf_save(ws, id, config)?;
+            }
+            out(result)
+        }
         "slack_test" => out(slack::slack_test(ws).await?),
 
         _ => Err(format!("Unknown tool: {name}")),

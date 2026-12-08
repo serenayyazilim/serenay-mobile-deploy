@@ -9,6 +9,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use tokio::process::Command;
 
+fn sentry_dsn_re() -> Regex {
+    Regex::new(r"const\s+SENTRY_DSN\s*=\s*[^;]+;").unwrap()
+}
+
 /// Mirrors the splash image resolution `project_activate` uses at step 5 (`Launch/splash.png`
 /// then `Launch/2x.png`) so the frontend can warn before activating that only the flat
 /// background color (no logo) will render, without actually running the activation.
@@ -126,7 +130,9 @@ pub async fn project_create(params: CreateProjectParams) -> Result<String, Strin
     if let Some(tpl) = &template_project {
         if !serconf_path.exists() {
             if let Ok(content) = std::fs::read_to_string(projects_folder.join(tpl).join("serconf.dart")) {
-                std::fs::write(&serconf_path, content).map_err(|e| e.to_string())?;
+                // Never keep the template app's DSN: without one of its own the new app sends nothing to Sentry.
+                let content = sentry_dsn_re().replace_all(&content, "const SENTRY_DSN = '';");
+                std::fs::write(&serconf_path, content.as_ref()).map_err(|e| e.to_string())?;
             }
         }
     }
@@ -187,8 +193,7 @@ pub async fn project_create(params: CreateProjectParams) -> Result<String, Strin
 
             if let Some(dsn) = &params.sentry_dsn {
                 if !dsn.is_empty() {
-                    let dsn_re = Regex::new(r"const\s+SENTRY_DSN\s*=\s*[^;]+;").unwrap();
-                    content = dsn_re
+                    content = sentry_dsn_re()
                         .replace_all(&content, format!("const SENTRY_DSN =\n    '{dsn}';").as_str())
                         .to_string();
                 }
