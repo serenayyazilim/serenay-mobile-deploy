@@ -5,7 +5,7 @@
 //! frontend reports its state back through `mcp_status_set`, which is also where the open
 //! workspace comes from. Everything else calls the Tauri commands directly.
 
-use crate::commands::{appstoreconnect as asc, config, firebase, flutter, git, project, projects, sentry, setup, slack, store_locales, sync_versions, workspace};
+use crate::commands::{appstoreconnect as asc, config, firebase, flutter, git, project, projects, sentry, setup, slack, store_installs, store_locales, sync_versions, workspace};
 use crate::workspace::types::WorkspaceProject;
 use crate::mcp_access::{self, Access};
 use serde::Serialize;
@@ -238,6 +238,12 @@ pub const TOOLS: &[(&str, &str, &[Param])] = &[
     ("git_switch", "Switches the workspace to a branch with its latest commits: fetches, puts uncommitted changes aside in a git stash (the app's project setup changes many files; git stash pop brings them back), switches, pulls (fast-forward only) and runs flutter pub get. pod install runs on the next deploy. Takes up to a few minutes.", &[("branch", "string", true, "Branch name, e.g. main or develop")]),
     ("list_projects", "Projects in the open workspace with their bundle ids, local version (x.y.z+build) and their store versions from the last sync: storeVersion (x.y.z) when Google Play and the App Store have the same x.y.z, otherwise androidStoreVersion and iosStoreVersion. syncedAt is when the project's store versions were last synced (null if never). androidReleasedAt and iosReleasedAt are the dates of the store versions: App Store Connect's release (or creation) date, and for Google Play, which gives none, the day a sync first saw that version.", &[]),
     ("sync_store_versions", "Fetches the latest versions from Google Play and the App Store, saves them, and returns the updated list_projects. With project only that app is synced (quick). Without it every project is synced in the background and the call returns at once; follow it with list_projects (lastSync, syncedAt).", &[("project", "string", false, "Project id or app name from list_projects; leave out to sync all projects")]),
+    ("store_installs", "How many times each project was installed from the stores, sorted most first (rank): android (Google Play first installs per user, summed from the Play install reports), androidActiveDevices (devices it is installed on now, newest day of the reports), ios (App Store first-time downloads, without updates and redownloads, from the sales reports), total, and their sums in totals; until is the last day counted. Use it for \"how many installs/downloads do the apps have\" and to rank the apps. Needs the account's App Store vendor number and Google Play reports bucket once (saved for the workspace; errors says which is missing). The first call fetches every past report and can take a minute; later calls fetch only the current month.", &[
+        ("sort", "string", false, "total (default), android or ios: what the list is sorted by"),
+        ("project", "string", false, "Only this project (id or app name from list_projects)"),
+        ("vendor_number", "string", false, "App Store Connect vendor number (Payments and Financial Reports, top left); saved for the workspace"),
+        ("play_bucket", "string", false, "Google Play reports bucket, gs://pubsite_prod_... (Play Console > Download reports > Statistics > Copy Cloud Storage URI); saved for the workspace"),
+    ]),
     ("deploy_history", "The deploys that ran in this workspace, newest first: at (date and time), app, version, store (apple or google_play), track (production or test) and status (success or failed). A deploy to both stores adds one entry per store.", &[
         ("project", "string", false, "Only this project's deploys (id or app name from list_projects)"),
         ("limit", "integer", false, "How many entries to return (default 20)"),
@@ -628,6 +634,11 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<Value, S
             Ok(Value::String("Sync of all projects started; it takes a few minutes and keeps running by itself. Follow it with list_projects: lastSync.state is running, done or failed, and syncedAt of each project is set as it finishes.".to_string()))
         }
 
+        "store_installs" => {
+            store_installs::save_settings(&ws, text(args, "vendor_number"), text(args, "play_bucket"))?;
+            let list = if args.get("project").is_some() { vec![project()?] } else { projects::projects_list(ws.clone())? };
+            store_installs::store_installs(&ws, list, text(args, "sort").as_deref().unwrap_or("total")).await
+        }
         "deploy_history" => {
             let only = if args.get("project").is_some() { Some(project()?) } else { None };
             let file = std::path::Path::new(&ws).join("sermobileboss_deploy_history.json");

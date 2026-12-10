@@ -116,7 +116,7 @@ Then ask in plain words, e.g. *"deploy sellerapp to TestFlight with the notes: l
 
 | Area | Tools |
 |------|-------|
-| Workspace | `status`, `logs`, `list_workspaces`, `open_workspace`, `list_projects`, `deploy_history`, `git_status`, `git_switch` |
+| Workspace | `status`, `logs`, `list_workspaces`, `open_workspace`, `list_projects`, `store_installs`, `deploy_history`, `git_status`, `git_switch` |
 | Deploy, run, test | `deploy`, `list_devices`, `run_app`, `hot_reload`, `hot_restart`, `stop_app`, `run_tests`, `test_screenshots`, `maestro_flows`, `maestro_flow_write`, `remote_access` |
 | Version and settings | `set_version`, `rename_project`, `get_project_config`, `update_project_config`, `get_colors`, `update_colors`, `get_splash_color`, `set_splash_color`, `set_project_asset`, `check_splash_image`, `create_project` |
 | Store setup | `setup_readiness`, `setup_apply`, `complete_fastlane`, `set_team_id`, `set_play_key`, `store_check`, `store_locales`, `build_aab` |
@@ -127,7 +127,7 @@ Then ask in plain words, e.g. *"deploy sellerapp to TestFlight with the notes: l
 
 | Permission | Allows |
 |------------|--------|
-| `read` | `status`, `logs`, `list_projects`, `deploy_history`, `list_devices`, `git_status`, `get_*`, `store_check`, `store_locales`, `setup_readiness`, `test_screenshots`, `maestro_flows`, and the `asc_*` reads |
+| `read` | `status`, `logs`, `list_projects`, `store_installs`, `deploy_history`, `list_devices`, `git_status`, `get_*`, `store_check`, `store_locales`, `setup_readiness`, `test_screenshots`, `maestro_flows`, and the `asc_*` reads |
 | `run` | `run_app`, `sim_link`, `hot_reload`, `hot_restart`, `stop_app`, `run_tests`, `maestro_flow_write`, `remote_access`, `slack_test` |
 | `deploy` | `deploy`, `stop_deploy`, `sync_store_versions`, `build_aab`, `complete_fastlane` |
 | `store` | `asc_event_*`, `asc_localization_*`, `asc_screenshot_upload`/`delete` (changes to the store listings) |

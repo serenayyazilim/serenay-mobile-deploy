@@ -60,7 +60,7 @@ impl Access {
 /// The permission a tool needs; `None` for a tool nobody classified (then it needs `system`).
 fn classified(tool: &str) -> Option<Permission> {
     Some(match tool {
-        "status" | "logs" | "list_workspaces" | "git_status" | "list_projects" | "deploy_history" | "app_version" | "list_devices"
+        "status" | "logs" | "list_workspaces" | "git_status" | "list_projects" | "store_installs" | "deploy_history" | "app_version" | "list_devices"
         | "test_screenshots" | "maestro_flows" | "get_project_config" | "get_colors" | "get_splash_color" | "check_splash_image"
         | "setup_readiness" | "store_check" | "store_locales" | "asc_status" | "asc_apps" | "asc_territories" | "asc_events_list"
         | "asc_event_get" | "asc_screenshots" | "firebase_accounts" | "sentry_check" => Permission::Read,

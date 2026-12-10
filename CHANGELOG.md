@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.3.41] - 2026-12-10
+
+- New MCP tool `store_installs`: how many times each project was installed on Google Play and the App Store, ranked most first (`sort`: total, android or ios). Android counts first installs per user from Google Play's install reports in the account's Cloud Storage bucket, plus the devices it's installed on now; iOS counts first-time downloads (no updates or redownloads) from App Store Connect sales reports. It needs the App Store vendor number and the Play reports bucket once (`vendor_number`, `play_bucket`; saved in the workspace's `sermobileboss_store_reports.json`). Past reports are cached, so only the first call is slow.
+
 ## [0.3.40] - 2026-12-08
 
 - A deploy can take new store screenshots and upload them in place of the store's (`screenshots` in MCP `deploy`, production only). After the build it runs the project's `smoke/screenshots.sh`, which captures `.maestro/screenshots.yaml`'s screens on an iPhone 6.9" and iPad 13" simulator and an Android emulator and puts them, for every store language, where the Fastfile's release lane uploads them from when `STORE_SCREENSHOTS` is true. Claude asks which screens to capture and writes the flow, or uses the project's own when left to it.

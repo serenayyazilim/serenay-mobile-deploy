@@ -3715,12 +3715,13 @@ dependencies = [
 
 [[package]]
 name = "sermobile-tauri"
-version = "0.3.40"
+version = "0.3.41"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "dirs 5.0.1",
  "fix-path-env",
+ "flate2",
  "jsonwebtoken",
  "regex",
  "reqwest 0.12.28",

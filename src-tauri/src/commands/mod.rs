@@ -9,6 +9,7 @@ pub mod projects;
 pub mod sentry;
 pub mod setup;
 pub mod slack;
+pub mod store_installs;
 pub mod store_locales;
 pub mod sync_versions;
 pub mod tests;
